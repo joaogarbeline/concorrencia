@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  mongodb-test:
+    image: mongo:6.0
+    container_name: mongodb-test
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin
+    networks:
+      - testNetwork
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet",
+             "--username", "admin",
+             "--password", "admin",
+             "--authenticationDatabase", "admin",
+             "--eval", "db.adminCommand('ping').ok",
+             "127.0.0.1/admin"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+  auction-test:
+    build:
+      dockerfile: Dockerfile.test
+      context: .
+    container_name: auction-test-runner
+    depends_on:
+      mongodb-test:
+        condition: service_healthy
+    environment:
+      MONGODB_URL: mongodb://admin:admin@mongodb-test:27017/?authSource=admin
+      AUCTION_INTERVAL: 3s
+    networks:
+      - testNetwork
+
+networks:
+  testNetwork:
+    driver: bridge

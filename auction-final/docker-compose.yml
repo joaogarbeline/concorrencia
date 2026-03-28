@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin
+      MONGO_INITDB_DATABASE: auctions
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - localNetwork
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet",
+             "--username", "admin",
+             "--password", "admin",
+             "--authenticationDatabase", "admin",
+             "--eval", "db.adminCommand('ping').ok",
+             "127.0.0.1/admin"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+  app:
+    build:
+      dockerfile: Dockerfile
+      context: .
+    container_name: auction-app
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    # Variáveis passadas diretamente — não depende do .env dentro do container
+    environment:
+      MONGODB_URL: mongodb://admin:admin@mongodb:27017/auctions?authSource=admin
+      MONGODB_DB: auctions
+      AUCTION_INTERVAL: 20s
+      BATCH_INSERT_INTERVAL: 20s
+      MAX_BATCH_SIZE: "4"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - localNetwork
+
+volumes:
+  mongo-data:
+    driver: local
+
+networks:
+  localNetwork:
+    driver: bridge
